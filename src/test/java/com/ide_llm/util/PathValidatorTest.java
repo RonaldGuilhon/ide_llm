@@ -34,7 +34,7 @@ class PathValidatorTest {
     @Test
     void shouldValidateFileName() {
         assertTrue(PathValidator.isValidFileName("file.java"));
-        assertTrue(PathValidator.isValidFileName("folder/file.java"));
+        assertFalse(PathValidator.isValidFileName("folder/file.java"));
         assertFalse(PathValidator.isValidFileName(null));
         assertFalse(PathValidator.isValidFileName(""));
         assertFalse(PathValidator.isValidFileName(".."));

@@ -18,7 +18,7 @@ class WorkspaceServiceTest {
     void shouldListEmptyWorkspace() {
         OllamaConfig config = new OllamaConfig() {
             @Override public String getWorkspaceRoot() { return tempDir.toString(); }
-            @Override public String getTrashRoot() { return tempDir.resolve("trash").toString(); }
+            @Override public String getTrashRoot() { return tempDir.resolveSibling(tempDir.getFileName() + "-trash").toString(); }
             @Override public String getUrl() { return "http://localhost:11434"; }
             @Override public String getModel() { return "qwen2.5-coder:7b"; }
             @Override public int getTimeout() { return 120; }
@@ -32,7 +32,7 @@ class WorkspaceServiceTest {
     void shouldWriteAndReadFile() throws Exception {
         OllamaConfig config = new OllamaConfig() {
             @Override public String getWorkspaceRoot() { return tempDir.toString(); }
-            @Override public String getTrashRoot() { return tempDir.resolve("trash").toString(); }
+            @Override public String getTrashRoot() { return tempDir.resolveSibling(tempDir.getFileName() + "-trash").toString(); }
             @Override public String getUrl() { return "http://localhost:11434"; }
             @Override public String getModel() { return "qwen2.5-coder:7b"; }
             @Override public int getTimeout() { return 120; }
