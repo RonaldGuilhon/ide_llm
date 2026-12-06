@@ -1,0 +1,27 @@
+# Build
+target/
+*.class
+*.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Data
+data/
+.workspace/
+.ide_llm_trash/
+
+# Environment
+.env
+
+# JavaFX
+.javafx/
