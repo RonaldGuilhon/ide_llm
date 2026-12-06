@@ -1,0 +1,44 @@
+.root {
+    -fx-base: #1e1e1e;
+    -fx-background: #1e1e1e;
+    -fx-control-inner-background: #252526;
+    -fx-text-fill: #cccccc;
+    -fx-font-family: "Segoe UI", sans-serif;
+}
+
+.label {
+    -fx-text-fill: #cccccc;
+}
+
+.text-area {
+    -fx-background: #1e1e1e;
+    -fx-control-inner-background: #1e1e1e;
+    -fx-text-fill: #d4d4d4;
+    -fx-font-family: "Cascadia Code", monospace;
+    -fx-font-size: 13px;
+}
+
+.text-field {
+    -fx-background: #3c3c3c;
+    -fx-control-inner-background: #3c3c3c;
+    -fx-text-fill: #cccccc;
+}
+
+.button {
+    -fx-background-color: #0e639c;
+    -fx-text-fill: white;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #1177c0;
+}
+
+.tree-view {
+    -fx-background: #252526;
+    -fx-control-inner-background: #252526;
+}
+
+.tab-pane {
+    -fx-tab-background: #2d2d2d;
+}

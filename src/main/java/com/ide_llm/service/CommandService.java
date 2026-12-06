@@ -1,0 +1,160 @@
+package com.ide_llm.service;
+
+import com.ide_llm.config.OllamaConfig;
+import com.ide_llm.model.ExecRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Service
+public class CommandService {
+
+    private static final List<String> ALLOWED_COMMANDS = Arrays.asList(
+            "ls", "dir", "pwd", "echo", "cat", "type", "head", "tail", "wc",
+            "find", "grep", "tree",
+            "mkdir", "touch", "cp", "mv",
+            "date", "whoami", "hostname",
+            "git", "python", "python3", "node", "npm"
+    );
+
+    private static final List<String> BLOCKED_COMMANDS = Arrays.asList(
+            "rm", "del", "rmdir", "Remove-Item",
+            "curl", "wget",
+            "pip", "pip3", "poetry", "uv",
+            "docker", "docker-compose",
+            "format", "fdisk", "mkfs",
+            "shutdown", "reboot", "halt",
+            "net", "netsh", "iptables",
+            "sudo", "su", "runas"
+    );
+
+    private static final Pattern COMMAND_PATTERN = Pattern.compile("^[a-zA-Z0-9_\\-\\.\\/\\\\]+");
+
+    private final Path workspaceRoot;
+
+    public CommandService(OllamaConfig config) {
+        this.workspaceRoot = Paths.get(config.getWorkspaceRoot()).toAbsolutePath().normalize();
+    }
+
+    public ExecResult execute(ExecRequest request) {
+        String command = request.getCommand();
+        if (command == null || command.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "command is required");
+        }
+
+        String trimmed = command.trim();
+        Matcher matcher = COMMAND_PATTERN.matcher(trimmed);
+        if (!matcher.find()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invalid command format");
+        }
+
+        String cmdName = matcher.group(0)
+                .replaceAll("[/\\\\].*", "")
+                .toLowerCase();
+
+        if (cmdName.endsWith(".exe") || cmdName.endsWith(".cmd") || cmdName.endsWith(".bat")) {
+            cmdName = cmdName.substring(0, cmdName.lastIndexOf("."));
+        }
+
+        if (BLOCKED_COMMANDS.contains(cmdName)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Command blocked for security: " + cmdName);
+        }
+
+        if (!ALLOWED_COMMANDS.contains(cmdName)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Command not allowed: " + cmdName);
+        }
+
+        Path cwd = workspaceRoot;
+        if (request.getCwd() != null && !request.getCwd().trim().isEmpty()) {
+            Path candidate = Paths.get(request.getCwd());
+            if (!candidate.isAbsolute()) {
+                candidate = workspaceRoot.resolve(candidate);
+            }
+            candidate = candidate.toAbsolutePath().normalize();
+            if (candidate.startsWith(workspaceRoot) && java.nio.file.Files.isDirectory(candidate)) {
+                cwd = candidate;
+            }
+        }
+
+        try {
+            List<String> args = parseCommand(trimmed);
+            ProcessBuilder pb = new ProcessBuilder(args);
+            pb.directory(cwd.toFile());
+            pb.redirectErrorStream(true);
+
+            Process process = pb.start();
+            StringBuilder output = new StringBuilder();
+
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), "UTF-8"))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append("\n");
+                }
+            }
+
+            int exitCode = process.waitFor();
+            return new ExecResult(output.toString().trim(), exitCode);
+
+        } catch (IOException e) {
+            return new ExecResult("Command not found or I/O error: " + e.getMessage(), -1);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return new ExecResult("Command interrupted: " + e.getMessage(), -1);
+        }
+    }
+
+    private List<String> parseCommand(String command) {
+        List<String> args = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean inQuotes = false;
+
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+            if (c == '"') {
+                inQuotes = !inQuotes;
+            } else if (c == ' ' && !inQuotes) {
+                if (current.length() > 0) {
+                    args.add(current.toString());
+                    current.setLength(0);
+                }
+            } else {
+                current.append(c);
+            }
+        }
+        if (current.length() > 0) {
+            args.add(current.toString());
+        }
+        return args;
+    }
+
+    public static class ExecResult {
+        private String output;
+        private int exitCode;
+
+        public ExecResult() {}
+
+        public ExecResult(String output, int exitCode) {
+            this.output = output;
+            this.exitCode = exitCode;
+        }
+
+        public String getOutput() { return output; }
+        public void setOutput(String output) { this.output = output; }
+        public int getExitCode() { return exitCode; }
+        public void setExitCode(int exitCode) { this.exitCode = exitCode; }
+    }
+}
