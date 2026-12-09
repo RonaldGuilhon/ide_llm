@@ -26,6 +26,23 @@ public class WorkspaceController {
         return ResponseEntity.ok(workspaceService.listWorkspace());
     }
 
+    @GetMapping("/root")
+    public ResponseEntity<Map<String, String>> getRoot() {
+        Map<String, String> result = new HashMap<>();
+        result.put("root", workspaceService.getWorkspaceRoot().toString());
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/root")
+    public ResponseEntity<Map<String, String>> setRoot(@RequestBody Map<String, String> body) {
+        String path = body != null ? body.get("path") : null;
+        workspaceService.setWorkspaceRoot(path);
+        Map<String, String> result = new HashMap<>();
+        result.put("status", "ok");
+        result.put("root", workspaceService.getWorkspaceRoot().toString());
+        return ResponseEntity.ok(result);
+    }
+
     @GetMapping("/file")
     public ResponseEntity<Map<String, String>> readFile(@RequestParam String path) {
         String content = workspaceService.readFile(path);

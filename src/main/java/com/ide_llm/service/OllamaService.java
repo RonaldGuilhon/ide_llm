@@ -67,12 +67,16 @@ public class OllamaService {
     }
 
     public ChatResponse chat(ChatRequest request) {
-        String model = request.getModel() != null ? request.getModel() : config.getModel();
+        String model = (request.getModel() != null && !request.getModel().trim().isEmpty())
+                ? request.getModel() : config.getModel();
 
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("model", model);
         requestBody.put("messages", buildOllamaMessages(request));
         requestBody.put("stream", false);
+        Map<String, Object> options = new HashMap<>();
+        options.put("temperature", 0.2);
+        requestBody.put("options", options);
 
         try {
             Map<String, Object> response = restTemplate.postForObject(
@@ -85,10 +89,12 @@ public class OllamaService {
                 return new ChatResponse(content, extractCommands(content));
             }
         } catch (Exception e) {
-            return new ChatResponse("Error communicating with Ollama: " + e.getMessage(), new ArrayList<>());
+            return new ChatResponse("Erro ao comunicar com Ollama: " + e.getMessage()
+                    + "\n\nVerifique se o Ollama esta rodando (ollama serve) e se o modelo '" + model + "' esta instalado (ollama pull " + model + ").",
+                    new ArrayList<String>());
         }
 
-        return new ChatResponse("No response from Ollama", new ArrayList<>());
+        return new ChatResponse("Sem resposta do Ollama.", new ArrayList<String>());
     }
 
     private List<Map<String, Object>> buildOllamaMessages(ChatRequest request) {

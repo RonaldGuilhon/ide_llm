@@ -1,82 +1,109 @@
-# de_llm-java (Java Version)
+# ide_llm (IDE local com IA via Ollama)
 
-Uma IDE local semelhante ao Cursor/VS Code, com geração de código via IA executada localmente com Ollama.
+IDE desktop estilo VS Code, especializada em desenvolvimento, com chat de IA integrado ao **Ollama** rodando localmente.
 
-## 🏗️ Arquitetura
+A arquitetura e: **Desktop JavaFX** -> **Backend Spring Boot** -> **Ollama** (local). O Ollama roda por tras; a IDE conversa com o backend, e o backend encaminha para o Ollama.
+
+## Arquitetura
 
 | Camada | Tecnologia | Responsabilidade |
 |--------|-----------|------------------|
-| **Backend** | Java 8+ (bytecode 1.8) + Spring Boot 2.7.18 | API REST, orquestração com Ollama, execução de comandos, sistema de arquivos |
-| **Desktop** | JavaFX | Interface nativa (editor, explorador, chat, terminal) — módulo `desktop/` |
-| **IA** | Ollama (`qwen2.5-coder:7b`) | Inferência local de linguagem |
-| **Banco** | H2 (arquivo) | Histórico de conversas |
+| **Desktop (IDE)** | JavaFX (Java 8+) | Interface estilo VS Code: explorador, editor com abas, terminal, chat IA |
+| **Backend** | Java 8 + Spring Boot 2.7.18 | API REST, integracao com Ollama, workspace, execucao segura de comandos, historico |
+| **IA** | Ollama (local) | Inferencia local (ex.: `qwen2.5-coder:7b`) |
+| **Banco** | H2 (arquivo) | Historico de conversas |
 
-## 📁 Estrutura
+## Recursos
 
-```
+- IDE desktop estilo VS Code (explorador, editor com abas, terminal/saida, barra de status).
+- Chat IA integrado ao Ollama para desenvolvimento (explicar, corrigir, refatorar, gerar testes, documentar codigo).
+- Acoes rapidas no chat usando o codigo selecionado no editor.
+- Abrir pasta de projeto existente (seletor de pasta / caminho) e trocar o workspace ativo.
+- Workspace via API: listar/abrir/criar/renomear/mover para lixeira/salvar arquivos.
+- Terminal integrado (executa comandos permitidos pelo backend/whitelist).
+- Seguranca: API Key (`X-API-KEY`), CORS restrito, whitelist de comandos, protecao contra path traversal.
+- Persistencia de historico em H2.
+- Empacotamento com Docker.
+
+## Estrutura
+
+```text
 ide_llm/
 ├── src/main/java/com/ide_llm/   # Backend Spring Boot
 ├── src/test/java/com/ide_llm/   # Testes (JUnit 5 + Mockito)
-├── desktop/                     # Módulo JavaFX (fora do build padrão)
-├── Dockerfile                   # Build multi-stage (Maven 17 → JRE 17)
-├── docker-compose.yml           # Orquestração do backend
+├── desktop/                     # Cliente desktop JavaFX (IDE)
+│   ├── src/main/java/com/ide_llm/desktop/IdeLlmDesktop.java
+│   ├── src/main/resources/style.css
+│   └── run.ps1                  # Script para compilar/rodar o desktop
+├── Dockerfile
+├── docker-compose.yml
 └── pom.xml
 ```
 
-## ✅ Recursos
+## Como executar (recomendado)
 
-- Arquitetura única: JavaFX (desktop) + Spring Boot (backend)
-- Segurança: Spring Security + API Key (`X-API-KEY`) + CORS restrito + whitelist de comandos
-- Portabilidade: sem caminhos fixos (usa `user.home` por padrão)
-- Qualidade: JUnit 5 + Mockito
-- Proteção contra path traversal
-- Empacotamento executável via Spring Boot
+### Pre-requisitos
+- **Ollama** instalado e rodando: https://ollama.com/download
+- **Docker Desktop** (para subir o backend) — ou Java 8 + Maven para rodar local
+- **JDK 8+ com JavaFX** para rodar o desktop (o JDK 8 da Oracle/Temurin inclui JavaFX)
 
-## 🚀 Execução com Docker (recomendado)
+### 1) Iniciar o Ollama (por tras)
 
-### Pré-requisitos
-- **Docker Desktop** (rodando)
-- **Ollama** instalado: https://ollama.com/download
-
-### 1. Iniciar o Ollama e baixar o modelo
-Abra o app do **Ollama** (menu Iniciar → Ollama), que sobe o servidor na porta `11434`. Depois:
+Abra o app do Ollama (ou rode `ollama serve`) e baixe o modelo:
 
 ```powershell
 ollama pull qwen2.5-coder:7b
 ```
 
-> Verifique se o servidor responde: `curl.exe http://localhost:11434/api/tags`
+Verifique:
 
-### 2. Subir o backend
+```powershell
+curl.exe http://localhost:11434/api/tags
+```
+
+### 2) Subir o backend
 
 ```powershell
 cd c:\Users\rsimplicio\Documents\GitHub\ide_llm
 docker compose up -d --build
 ```
 
-### 3. Acompanhar o log
+Acompanhar logs:
+
 ```powershell
 docker logs -f ide_llm-backend
 ```
-Espere aparecer `Started IdeLlmApplication in ... seconds`. (`Ctrl+C` apenas fecha o log.)
 
-### 4. Testar
+Teste rapido:
+
 ```powershell
-# rota pública
 curl.exe http://localhost:8080/api/chat/status
-
-# rota protegida (exige o header X-API-KEY)
 curl.exe -H "X-API-KEY: change-me-in-production" http://localhost:8080/api/workspace
 ```
 
-### 5. Parar / reiniciar
+### 3) Abrir a IDE desktop
+
 ```powershell
-docker compose stop     # pausa
-docker compose down     # derruba (dados ficam em .\data)
-docker compose up -d    # sobe de novo (sem rebuild)
+powershell -ExecutionPolicy Bypass -File .\desktop\run.ps1
 ```
 
-## 💻 Execução local (sem Docker)
+O script compila o desktop e inicia a aplicacao JavaFX.
+
+### 4) Usar a IDE
+
+- Confira **API**: `http://localhost:8080/api`
+- Confira **API Key**: `change-me-in-production` (ou o valor de `IDE_LLM_API_KEY`)
+- Clique em **Conectar/Testar** (valida backend + Ollama e carrega modelos)
+- Use:
+  - **Abrir pasta**: selecione uma pasta de projeto existente (menu `Arquivo > Abrir pasta...`, atalho `Ctrl+Shift+O`, ou botao "Abrir pasta")
+  - **Explorador**: abrir/criar/renomear/remover arquivos do workspace
+  - **Editor**: editar e salvar (`Ctrl+S`)
+  - **Chat IA (Ollama)**: perguntar, explicar codigo selecionado, corrigir, refatorar, gerar testes (`Ctrl+Enter` envia)
+  - **Terminal**: executar comandos permitidos (whitelist)
+
+> **Importante (workspace):** para abrir qualquer pasta existente do seu Windows, rode o backend localmente (`mvn spring-boot:run` ou `java -jar ...`). Quando o backend roda em Docker, ele so enxerga pastas dentro do container/volumes montados (padrao: `./data/workspace`). Se quiser usar Docker com uma pasta do host, monte-a como volume no `docker-compose.yml`.
+
+## Execucao local do backend (sem Docker)
 
 Requer **Java 8+** e **Maven 3.8+**, com o Ollama rodando.
 
@@ -85,9 +112,15 @@ mvn clean package
 java -jar target/de-llm-java-2.0.0.jar
 ```
 
-## ⚙️ Configuração
+Ou em desenvolvimento:
 
-Padrões em [application.properties](src/main/resources/application.properties):
+```powershell
+mvn spring-boot:run
+```
+
+## Configuracao
+
+Padroes em [application.properties](src/main/resources/application.properties):
 
 ```properties
 server.port=8080
@@ -106,74 +139,55 @@ ide.llm.allowed.origins=http://localhost:5173,http://127.0.0.1:5173
 spring.datasource.url=jdbc:h2:file:./data/ide_llm
 ```
 
-No Docker, sobrescreva via `docker-compose.yml` (ou variáveis de ambiente):
+No Docker, sobrescreva via `docker-compose.yml`/variaveis de ambiente:
 
-| Variável | Padrão no compose | Descrição |
+| Variavel | Padrao no compose | Descricao |
 |----------|-------------------|-----------|
-| `OLLAMA_URL` | `http://host.docker.internal:11434` | Endereço do Ollama visto de dentro do container |
-| `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Modelo padrão |
-| `IDE_LLM_API_KEY` | `change-me-in-production` | Valor exigido no header `X-API-KEY` |
-| `WORKSPACE_ROOT` | `/data/workspace` | Pasta de arquivos do workspace |
+| `OLLAMA_URL` | `http://host.docker.internal:11434` | Endereco do Ollama visto pelo container |
+| `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Modelo padrao |
+| `IDE_LLM_API_KEY` | `change-me-in-production` | Valor do header `X-API-KEY` |
+| `WORKSPACE_ROOT` | `/data/workspace` | Pasta do workspace |
 | `WORKSPACE_TRASH` | `/data/trash` | Lixeira |
-| `SPRING_DATASOURCE_URL` | `jdbc:h2:file:/data/ide_llm` | Banco H2 (persistido no volume `./data`) |
+| `SPRING_DATASOURCE_URL` | `jdbc:h2:file:/data/ide_llm` | Banco H2 |
 
-Exemplo sem editar o compose:
-```powershell
-$env:IDE_LLM_API_KEY = "minha-chave-forte"
-docker compose up -d --build
-```
+## API (principais rotas)
 
-## 🔌 API
+Todas as rotas tem prefixo `/api`.
 
-Todas as rotas têm o prefixo `/api` (context-path).
-
-| Método | Rota | Auth | Descrição |
+| Metodo | Rota | Auth | Descricao |
 |--------|------|------|-----------|
-| GET | `/api/chat/status` | pública | Status do Ollama |
-| GET | `/api/chat/models` | pública | Lista modelos disponíveis |
-| POST | `/api/chat` | `X-API-KEY` | Envia um prompt ao modelo |
-| POST | `/api/chat/apply` | `X-API-KEY` | Aplica alterações de arquivos |
-| GET | `/api/workspace` | `X-API-KEY` | Lista o workspace |
-| GET/POST/DELETE | `/api/workspace/file` | `X-API-KEY` | Lê / grava / remove arquivo |
-| POST | `/api/workspace/remove` | `X-API-KEY` | Move para a lixeira |
+| GET | `/api/chat/status` | publica | Status do Ollama |
+| GET | `/api/chat/models` | publica | Lista modelos |
+| POST | `/api/chat` | `X-API-KEY` | Chat com o modelo (Ollama) |
+| POST | `/api/chat/apply` | `X-API-KEY` | Aplica alteracoes de arquivos |
+| GET | `/api/workspace` | `X-API-KEY` | Lista workspace |
+| GET/POST | `/api/workspace/root` | `X-API-KEY` | Obter/trocar pasta raiz do workspace |
+| GET/POST/DELETE | `/api/workspace/file` | `X-API-KEY` | Ler/gravar/remover arquivo |
+| POST | `/api/workspace/remove` | `X-API-KEY` | Move para lixeira |
 | POST | `/api/workspace/rename` | `X-API-KEY` | Renomeia |
-| POST | `/api/workspace/apply` | `X-API-KEY` | Aplica lote de alterações |
+| POST | `/api/workspace/apply` | `X-API-KEY` | Aplica lote de alteracoes |
 | POST | `/api/exec` | `X-API-KEY` | Executa comando (whitelist) |
-| GET | `/api/exec/allowed-commands` | `X-API-KEY` | Lista comandos permitidos |
-| GET/POST/DELETE | `/api/history/{conversationId}` | `X-API-KEY` | Histórico de conversas |
+| GET/POST/DELETE | `/api/history/{id}` | `X-API-KEY` | Historico de conversas |
 
-Exemplo de chat:
-```powershell
-$body = @{ prompt = "Explique o que é uma closure"; model = "qwen2.5-coder:7b" } | ConvertTo-Json
-Invoke-RestMethod -Uri http://localhost:8080/api/chat -Method Post `
-  -Headers @{ "X-API-KEY" = "change-me-in-production" } `
-  -ContentType "application/json" -Body $body
-```
+## Seguranca
 
-## 🔐 Segurança
+- Autenticacao por header `X-API-KEY` (rotas publicas: `/api/chat/status`, `/api/chat/models`, `/api/actuator/health`).
+- CORS restrito a origens locais configuradas.
+- Whitelist de comandos para `/api/exec` (comandos perigosos bloqueados).
+- Validacao de path para evitar path traversal no workspace.
+- Troque `ide.llm.api.key` antes de expor a aplicacao.
 
-- Autenticação via header `X-API-KEY` (rotas públicas: `/api/chat/status`, `/api/chat/models`, `/api/actuator/health`)
-- CORS restrito a `localhost:5173` / `127.0.0.1:5173`
-- Whitelist de comandos (somente leitura/escrita segura)
-- Comandos perigosos bloqueados: `rm`, `curl`, `wget`, `docker`, `sudo`, etc.
-- Prevenção de path traversal
-- Troque a `ide.llm.api.key` padrão antes de expor a aplicação
-
-## 🧪 Testes
+## Testes
 
 ```powershell
 mvn test
 ```
 
-## 🖥️ Desktop (JavaFX)
+## Observacoes
 
-O módulo `desktop/` (fora do build padrão) contém a interface JavaFX. Para empacotar:
-
-```powershell
-jpackage --input target --jar de-llm-java-2.0.0.jar `
-  --name de_llm-java --main-class com.ide_llm.IdeLlmApplication
-```
+- O Ollama deve estar rodando localmente; o backend faz a ponte entre a IDE e o Ollama.
+- O desktop e um cliente JavaFX leve (sem dependencias externas no modulo). Em JDKs sem JavaFX embutido, e necessario disponibilizar o JavaFX no runtime.
+- O editor atual e funcional (texto/abas), sem LSP/syntax highlighting avancado.
 
 ---
-
-**Licença**: MIT
+Licenca: MIT

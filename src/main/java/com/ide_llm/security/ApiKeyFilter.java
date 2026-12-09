@@ -20,6 +20,9 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     /** Rotas publicas (nao exigem a chave) - mesmas do SecurityConfig. */
     private static final List<String> PUBLIC_PATHS = Arrays.asList(
+            "/actuator/health",
+            "/chat/status",
+            "/chat/models",
             "/api/actuator/health",
             "/api/chat/status",
             "/api/chat/models"

@@ -3,7 +3,6 @@ package com.ide_llm.service;
 import com.ide_llm.config.OllamaConfig;
 import com.ide_llm.model.ExecRequest;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -11,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class CommandServiceTest {
 
     private final CommandService commandService = new CommandService(
-        new OllamaConfig() {
+        new WorkspaceService(new OllamaConfig() {
             @Override public String getWorkspaceRoot() {
                 return System.getProperty("java.io.tmpdir");
             }
@@ -20,7 +19,7 @@ class CommandServiceTest {
             @Override public int getTimeout() { return 120; }
             @Override public String getApiKey() { return "test"; }
             @Override public String getTrashRoot() { return System.getProperty("java.io.tmpdir"); }
-        }
+        })
     );
 
     @Test

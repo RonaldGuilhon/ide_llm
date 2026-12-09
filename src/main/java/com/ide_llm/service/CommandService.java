@@ -41,10 +41,10 @@ public class CommandService {
 
     private static final Pattern COMMAND_PATTERN = Pattern.compile("^[a-zA-Z0-9_\\-\\.\\/\\\\]+");
 
-    private final Path workspaceRoot;
+    private final WorkspaceService workspaceService;
 
-    public CommandService(OllamaConfig config) {
-        this.workspaceRoot = Paths.get(config.getWorkspaceRoot()).toAbsolutePath().normalize();
+    public CommandService(WorkspaceService workspaceService) {
+        this.workspaceService = workspaceService;
     }
 
     public ExecResult execute(ExecRequest request) {
@@ -77,6 +77,7 @@ public class CommandService {
                     "Command not allowed: " + cmdName);
         }
 
+        Path workspaceRoot = workspaceService.getWorkspaceRoot();
         Path cwd = workspaceRoot;
         if (request.getCwd() != null && !request.getCwd().trim().isEmpty()) {
             Path candidate = Paths.get(request.getCwd());
@@ -90,7 +91,7 @@ public class CommandService {
         }
 
         try {
-            List<String> args = parseCommand(trimmed);
+            List<String> args = buildCommandArgs(trimmed, cmdName);
             ProcessBuilder pb = new ProcessBuilder(args);
             pb.directory(cwd.toFile());
             pb.redirectErrorStream(true);
@@ -103,10 +104,19 @@ public class CommandService {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     output.append(line).append("\n");
+                    if (output.length() > 20000) {
+                        output.append("\n[output truncated]\n");
+                        break;
+                    }
                 }
             }
 
-            int exitCode = process.waitFor();
+            boolean finished = process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                return new ExecResult(output.toString().trim() + "\n[process timed out]", -1);
+            }
+            int exitCode = process.exitValue();
             return new ExecResult(output.toString().trim(), exitCode);
 
         } catch (IOException e) {
@@ -115,6 +125,22 @@ public class CommandService {
             Thread.currentThread().interrupt();
             return new ExecResult("Command interrupted: " + e.getMessage(), -1);
         }
+    }
+
+    private List<String> buildCommandArgs(String command, String cmdName) {
+        boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+        if (isWindows && isWindowsShellBuiltin(cmdName)) {
+            List<String> args = new ArrayList<>();
+            args.add("cmd.exe");
+            args.add("/c");
+            args.add(command);
+            return args;
+        }
+        return parseCommand(command);
+    }
+
+    private boolean isWindowsShellBuiltin(String cmdName) {
+        return Arrays.asList("dir", "echo", "type", "mkdir", "pwd", "whoami", "date", "hostname", "tree", "find", "cat", "ls").contains(cmdName);
     }
 
     private List<String> parseCommand(String command) {

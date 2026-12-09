@@ -23,7 +23,7 @@ import java.util.stream.Stream;
 @Service
 public class WorkspaceService {
 
-    private final Path workspaceRoot;
+    private volatile Path workspaceRoot;
     private final Path trashRoot;
 
     public WorkspaceService(OllamaConfig config) {
@@ -35,6 +35,21 @@ public class WorkspaceService {
         } catch (IOException e) {
             throw new RuntimeException("Cannot create workspace directories", e);
         }
+    }
+
+    public Path getWorkspaceRoot() {
+        return workspaceRoot;
+    }
+
+    public synchronized void setWorkspaceRoot(String newRoot) {
+        if (newRoot == null || newRoot.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "path is required");
+        }
+        Path p = Paths.get(newRoot).toAbsolutePath().normalize();
+        if (!Files.exists(p) || !Files.isDirectory(p)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Directory does not exist: " + p);
+        }
+        this.workspaceRoot = p;
     }
 
     public List<WorkspaceItem> listWorkspace() {

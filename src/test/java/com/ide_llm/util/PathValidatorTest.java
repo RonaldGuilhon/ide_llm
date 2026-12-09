@@ -1,7 +1,6 @@
 package com.ide_llm.util;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Path;
@@ -13,21 +12,24 @@ class PathValidatorTest {
 
     @Test
     void shouldAllowValidRelativePath() {
-        Path result = PathValidator.safeResolve(Paths.get("/workspace"), "src/main/java/File.java");
-        assertEquals("/workspace/src/main/java/File.java", result.normalize().toString());
+        Path base = Paths.get("workspace-test-root").toAbsolutePath().normalize();
+        Path result = PathValidator.safeResolve(base, "src/main/java/File.java");
+        assertEquals(base.resolve("src/main/java/File.java").normalize(), result);
     }
 
     @Test
     void shouldBlockPathTraversal() {
+        Path base = Paths.get("workspace-test-root").toAbsolutePath().normalize();
         assertThrows(ResponseStatusException.class, () -> {
-            PathValidator.safeResolve(Paths.get("/workspace"), "../../etc/passwd");
+            PathValidator.safeResolve(base, "../../etc/passwd");
         });
     }
 
     @Test
     void shouldBlockAbsolutePathOutsideWorkspace() {
+        Path base = Paths.get("workspace-test-root").toAbsolutePath().normalize();
         assertThrows(ResponseStatusException.class, () -> {
-            PathValidator.safeResolve(Paths.get("/workspace"), "/etc/passwd");
+            PathValidator.safeResolve(base, "/etc/passwd");
         });
     }
 

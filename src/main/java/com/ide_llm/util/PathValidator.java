@@ -9,8 +9,8 @@ import java.nio.file.Paths;
 public class PathValidator {
 
     public static Path safeResolve(Path base, String userPath) {
-        Path resolved = base.resolve(userPath).normalize();
         Path baseNormalized = base.toAbsolutePath().normalize();
+        Path resolved = baseNormalized.resolve(userPath).normalize();
 
         if (!resolved.startsWith(baseNormalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid path: path traversal detected");
